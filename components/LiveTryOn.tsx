@@ -37,6 +37,7 @@ export default function LiveTryOn() {
   const [poseStatus, setPoseStatus] = useState<
     "inactive" | "loading" | "ready" | "fallback"
   >("inactive");
+  const videoContainerRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState<string>("");
   const [switchLatencyMs, setSwitchLatencyMs] = useState<number>(0);
   const switchStartedAt = useRef<number>(0);
@@ -202,6 +203,14 @@ export default function LiveTryOn() {
 
       poseRef.current = await initPoseLandmarker();
       setCameraStatus("ready");
+
+      // Attempt to enter full-screen mode on the camera container for an immersive experience.
+      try {
+        await videoContainerRef.current?.requestFullscreen();
+      } catch {
+        // Fullscreen may be blocked by the browser; ignore silently.
+      }
+
       renderLoop();
     } catch (caughtError) {
       setCameraStatus("error");
@@ -255,6 +264,13 @@ export default function LiveTryOn() {
     poseRef.current?.close();
     poseRef.current = null;
 
+    // Exit full-screen mode if we are in it
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {
+        // Ignore if exit fails
+      });
+    }
+
     setCameraStatus("idle");
     setPoseStatus("inactive");
   }, []);
@@ -284,7 +300,10 @@ export default function LiveTryOn() {
   }, [preloadOverlay, selectedItem]);
 
   return (
-    <main className="container" style={{ padding: "1rem 0 2rem" }}>
+    <main
+      className={`container ${cameraStatus === "ready" ? "full-screen" : ""}`}
+      style={{ padding: cameraStatus === "ready" ? 0 : "1rem 0 2rem" }}
+    >
       <div
         style={{
           display: "flex",
@@ -302,8 +321,8 @@ export default function LiveTryOn() {
             Camera + pose tracking + instant garment switching
           </p>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          {cameraStatus !== "ready" ? (
+        {cameraStatus !== "ready" ? (
+          <div style={{ display: "flex", gap: "0.5rem" }}>
             <button
               onClick={startCamera}
               style={buttonStyle}
@@ -311,23 +330,30 @@ export default function LiveTryOn() {
             >
               {cameraStatus === "starting" ? "Starting..." : "Start Camera"}
             </button>
-          ) : (
-            <button onClick={stopCamera} style={buttonStyle}>
-              Stop Camera
-            </button>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="tryon-grid" style={{ marginTop: "1rem" }}>
         <section
+          ref={videoContainerRef}
           style={{
+            position: "relative",
             background: "var(--surface)",
             border: "1px solid var(--border)",
             borderRadius: 14,
             padding: "0.75rem"
           }}
         >
+          {cameraStatus === "ready" ? (
+            <button
+              onClick={stopCamera}
+              style={overlayButtonStyle}
+              aria-label="Stop camera"
+            >
+              Stop
+            </button>
+          ) : null}
           <canvas
             ref={canvasRef}
             width={VIDEO_WIDTH}
@@ -411,6 +437,21 @@ const buttonStyle: CSSProperties = {
   padding: "0.55rem 0.95rem",
   fontWeight: 700,
   cursor: "pointer"
+};
+
+const overlayButtonStyle: CSSProperties = {
+  position: "absolute",
+  top: 12,
+  right: 12,
+  zIndex: 12,
+  border: "1px solid rgba(255, 255, 255, 0.35)",
+  borderRadius: 999,
+  background: "rgba(25, 28, 36, 0.8)",
+  color: "#fff",
+  padding: "0.5rem 0.9rem",
+  fontWeight: 700,
+  cursor: "pointer",
+  backdropFilter: "blur(8px)"
 };
 
 const metaLine: CSSProperties = {

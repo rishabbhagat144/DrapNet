@@ -43,3 +43,34 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+.full-screen {
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+}
+
+.full-screen .tryon-grid {
+  grid-template-columns: 1fr;
+  height: 100%;
+  gap: 0;
+}
+
+.full-screen .tryon-grid > section {
+  height: 100%;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
+.full-screen .tryon-grid > section canvas {
+  height: 100%;
+  width: 100%;
+  border-radius: 0;
+}
+
+.full-screen aside {
+  display: none;
+}
