@@ -45,13 +45,17 @@ a {
 }
 
 .full-screen {
+  position: fixed;
+  inset: 0;
   width: 100vw;
   height: 100vh;
   margin: 0;
   padding: 0;
   max-width: none;
+  overflow: hidden;
 }
 
+/* Legacy styles for the previous split layout (unused but harmless) */
 .full-screen .tryon-grid {
   grid-template-columns: 1fr;
   height: 100%;
@@ -69,8 +73,4 @@ a {
   height: 100%;
   width: 100%;
   border-radius: 0;
-}
-
-.full-screen aside {
-  display: none;
 }

@@ -164,9 +164,13 @@ export default function LiveTryOn() {
         : undefined;
 
       let landmarks: Array<{ x: number; y: number }> | undefined;
-      if (poseRef.current) {
-        const result = poseRef.current.detectForVideo(video, performance.now());
-        landmarks = result.landmarks?.[0];
+      if (poseRef.current && typeof poseRef.current.detectForVideo === "function") {
+        try {
+          const result = poseRef.current.detectForVideo(video, performance.now());
+          landmarks = result.landmarks?.[0];
+        } catch {
+          // If the pose detector fails mid-stream, just skip drawing overlays for this frame.
+        }
       }
 
       drawGarment(ctx, overlay, landmarks);
@@ -300,131 +304,132 @@ export default function LiveTryOn() {
   }, [preloadOverlay, selectedItem]);
 
   return (
-    <main
-      className={`container ${cameraStatus === "ready" ? "full-screen" : ""}`}
-      style={{ padding: cameraStatus === "ready" ? 0 : "1rem 0 2rem" }}
-    >
+    <main ref={videoContainerRef} className="full-screen">
+      <canvas
+        ref={canvasRef}
+        width={VIDEO_WIDTH}
+        height={VIDEO_HEIGHT}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          background: "#0a0c12"
+        }}
+      />
+      <video ref={videoRef} playsInline muted style={{ display: "none" }} />
+
+      {/* Top-left overlay: title + start button */}
       <div
         style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "1rem",
-          flexWrap: "wrap"
+          position: "absolute",
+          top: 16,
+          left: 16,
+          zIndex: 20,
+          maxWidth: 320,
+          padding: "1rem",
+          borderRadius: 14,
+          background: "rgba(12, 15, 23, 0.76)",
+          backdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 255, 255, 0.12)"
         }}
       >
-        <div>
-          <h1 style={{ margin: "0 0 0.25rem", fontSize: "1.6rem" }}>
-            Live Inventory Try-On
-          </h1>
-          <p style={{ margin: 0, color: "var(--muted)" }}>
-            Camera + pose tracking + instant garment switching
-          </p>
-        </div>
+        <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.2rem" }}>
+          Live Inventory Try-On
+        </h1>
+        <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
+          Tap start to begin tracking and overlay garments.
+        </p>
         {cameraStatus !== "ready" ? (
-          <div style={{ display: "flex", gap: "0.5rem" }}>
+          <div style={{ marginTop: "1rem" }}>
             <button
               onClick={startCamera}
               style={buttonStyle}
               disabled={cameraStatus === "starting"}
             >
-              {cameraStatus === "starting" ? "Starting..." : "Start Camera"}
+              {cameraStatus === "starting" ? "Starting..." : "Start Try-On"}
             </button>
           </div>
         ) : null}
       </div>
 
-      <div className="tryon-grid" style={{ marginTop: "1rem" }}>
-        <section
-          ref={videoContainerRef}
-          style={{
-            position: "relative",
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 14,
-            padding: "0.75rem"
-          }}
+      {/* Stop button overlay when camera is active */}
+      {cameraStatus === "ready" ? (
+        <button
+          onClick={stopCamera}
+          style={overlayButtonStyle}
+          aria-label="Stop camera"
         >
-          {cameraStatus === "ready" ? (
-            <button
-              onClick={stopCamera}
-              style={overlayButtonStyle}
-              aria-label="Stop camera"
-            >
-              Stop
-            </button>
-          ) : null}
-          <canvas
-            ref={canvasRef}
-            width={VIDEO_WIDTH}
-            height={VIDEO_HEIGHT}
-            style={{
-              width: "100%",
-              borderRadius: 10,
-              background: "#0a0c12",
-              display: "block"
-            }}
-          />
-          <video ref={videoRef} playsInline muted style={{ display: "none" }} />
-        </section>
+          Stop
+        </button>
+      ) : null}
 
-        <aside
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 14,
-            padding: "0.75rem"
-          }}
-        >
-          <h2 style={{ fontSize: "1rem", marginTop: 0 }}>Available Inventory</h2>
-          <div style={{ color: "var(--muted)", fontSize: "0.9rem", marginBottom: 10 }}>
-            In-stock items only
-          </div>
+      {/* Inventory overlay panel */}
+      <aside
+        style={{
+          position: "absolute",
+          top: 16,
+          right: 16,
+          zIndex: 20,
+          width: 320,
+          maxHeight: "70vh",
+          overflow: "auto",
+          padding: "1rem",
+          borderRadius: 14,
+          background: "rgba(12, 15, 23, 0.76)",
+          backdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 255, 255, 0.12)"
+        }}
+      >
+        <h2 style={{ fontSize: "1rem", marginTop: 0 }}>Available Inventory</h2>
+        <div style={{ color: "var(--muted)", fontSize: "0.85rem", marginBottom: 10 }}>
+          In-stock items only
+        </div>
 
-          <div style={{ display: "grid", gap: "0.5rem", maxHeight: 420, overflow: "auto" }}>
-            {items.map((item) => {
-              const active = item.id === selectedItemId;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setSelectedItemId(item.id)}
-                  style={{
-                    textAlign: "left",
-                    border: `1px solid ${active ? item.tint : "var(--border)"}`,
-                    borderRadius: 10,
-                    background: active ? "#202a3e" : "var(--surface-soft)",
-                    padding: "0.65rem",
-                    color: "var(--text)",
-                    cursor: "pointer"
-                  }}
-                >
-                  <div style={{ fontWeight: 600 }}>{item.name}</div>
-                  <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                    {item.id} | {item.category}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        <div style={{ display: "grid", gap: "0.5rem" }}>
+          {items.map((item) => {
+            const active = item.id === selectedItemId;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setSelectedItemId(item.id)}
+                style={{
+                  textAlign: "left",
+                  border: `1px solid ${active ? item.tint : "rgba(255,255,255,0.14)"}`,
+                  borderRadius: 10,
+                  background: active ? "rgba(45, 65, 98, 0.8)" : "rgba(18, 21, 30, 0.8)",
+                  padding: "0.65rem",
+                  color: "var(--text)",
+                  cursor: "pointer"
+                }}
+              >
+                <div style={{ fontWeight: 600 }}>{item.name}</div>
+                <div style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                  {item.id} | {item.category}
+                </div>
+              </button>
+            );
+          })}
+        </div>
 
-          <hr style={{ borderColor: "var(--border)", margin: "1rem 0" }} />
-          <div style={metaLine}>
-            <span>Camera:</span>
-            <strong>{cameraStatus}</strong>
-          </div>
-          <div style={metaLine}>
-            <span>Pose:</span>
-            <strong>{poseStatus}</strong>
-          </div>
-          <div style={metaLine}>
-            <span>Switch latency:</span>
-            <strong>{switchLatencyMs} ms</strong>
-          </div>
-          {error ? (
-            <p style={{ marginTop: 12, color: "#ff9c9c", fontSize: "0.9rem" }}>{error}</p>
-          ) : null}
-        </aside>
-      </div>
+        <hr style={{ borderColor: "rgba(255,255,255,0.12)", margin: "1rem 0" }} />
+
+        <div style={metaLine}>
+          <span>Camera:</span>
+          <strong>{cameraStatus}</strong>
+        </div>
+        <div style={metaLine}>
+          <span>Pose:</span>
+          <strong>{poseStatus}</strong>
+        </div>
+        <div style={metaLine}>
+          <span>Switch latency:</span>
+          <strong>{switchLatencyMs} ms</strong>
+        </div>
+        {error ? (
+          <p style={{ marginTop: 12, color: "#ff9c9c", fontSize: "0.9rem" }}>{error}</p>
+        ) : null}
+      </aside>
     </main>
   );
 }
